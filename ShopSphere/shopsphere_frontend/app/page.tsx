@@ -1,69 +1,209 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import {
+  API_BASE,
+  CategoryItem,
+  formatRM,
+  MOCK_CATEGORIES,
+  MOCK_PRODUCTS,
+  ProductItem,
+} from "@/lib/shop";
+
+export default function HomePage() {
+  const [categories, setCategories] = useState<CategoryItem[]>(MOCK_CATEGORIES);
+  const [featured, setFeatured] = useState<ProductItem[]>(
+    MOCK_PRODUCTS.slice(0, 4)
+  );
+  const [usingMock, setUsingMock] = useState<boolean>(true);
+
+  useEffect(() => {
+    let active = true;
+
+    Promise.all([
+      fetch(`${API_BASE}/api/v1/categories/`).then((r) =>
+        r.ok ? r.json() : null
+      ),
+      fetch(`${API_BASE}/api/v1/products/?limit=4&sort=newest`).then((r) =>
+        r.ok ? r.json() : null
+      ),
+    ])
+      .then(([catsPayload, prodsPayload]) => {
+        if (!active) return;
+        let gotLive = false;
+        if (Array.isArray(catsPayload) && catsPayload.length > 0) {
+          setCategories(catsPayload);
+          gotLive = true;
+        }
+        if (Array.isArray(prodsPayload?.data) && prodsPayload.data.length > 0) {
+          setFeatured(prodsPayload.data);
+          gotLive = true;
+        }
+        if (gotLive) setUsingMock(false);
+      })
+      .catch(() => {
+        // Keep prototype sample data when backend isn't running
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+    <section className="space-y-10">
+      <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-6 sm:p-10">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="badge status-paid">ShopSphere Storefront</span>
+          {usingMock && (
+            <span className="badge tier-none">Sample Prototype Data</span>
+          )}
+        </div>
+
+        <h1 className="mt-4 max-w-2xl text-3xl font-bold tracking-tight sm:text-4xl">
+          Everyday essentials for your home and workspace.
+        </h1>
+        <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[var(--foreground)]/75 sm:text-base">
+          Browse curated products, preview member tier and voucher discounts in
+          your cart, check out with Card, FPX, or E-Wallet, and track every
+          order live.
+        </p>
+
+        <div className="mt-6 flex flex-wrap items-center gap-3">
+          <Link
+            href="/products"
+            className="rounded-md bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-[var(--accent-foreground)] transition hover:opacity-90"
+          >
+            Browse All Products
+          </Link>
+          <Link
+            href="/cart"
+            className="rounded-md border border-[var(--border)] bg-[var(--background)] px-5 py-2.5 text-sm font-medium transition hover:bg-[var(--surface-muted)]"
+          >
+            View Cart
+          </Link>
+        </div>
+      </div>
+
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xl font-bold tracking-tight">Shop by Category</h2>
+          <Link
+            href="/products"
+            className="text-xs font-medium text-[var(--foreground)]/75 hover:text-[var(--foreground)] hover:underline"
+          >
+            See full catalogue →
+          </Link>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-3">
+          {categories.map((cat) => (
+            <Link
+              key={cat.id}
+              href={`/products?category_id=${cat.id}`}
+              className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-4 transition hover:bg-[var(--surface-muted)]"
             >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+              <p className="text-sm font-semibold">{cat.name}</p>
+              <p className="mt-1 text-xs text-[var(--foreground)]/65">
+                Explore {cat.name.toLowerCase()} items
+              </p>
+            </Link>
+          ))}
+        </div>
+      </div>
+
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xl font-bold tracking-tight">Featured Products</h2>
+          <Link
+            href="/products"
+            className="text-xs font-medium text-[var(--foreground)]/75 hover:text-[var(--foreground)] hover:underline"
+          >
+            View all
+          </Link>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {featured.map((prod) => (
+            <article
+              key={prod.id}
+              className="flex flex-col justify-between rounded-lg border border-[var(--border)] bg-[var(--surface)] p-4"
             >
-              Learning
-            </a>{" "}
-            center.
+              <div className="space-y-2">
+                <div className="flex h-32 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--background)] text-xs font-mono text-[var(--foreground)]/55">
+                  {prod.image_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={prod.image_url}
+                      alt={prod.name}
+                      className="h-full w-full rounded-md object-cover"
+                    />
+                  ) : (
+                    <span>{prod.name}</span>
+                  )}
+                </div>
+
+                <div className="flex items-start justify-between gap-2">
+                  <h3 className="text-sm font-semibold">{prod.name}</h3>
+                  <span className="text-sm font-bold">
+                    {formatRM(prod.price)}
+                  </span>
+                </div>
+
+                {prod.description && (
+                  <p className="line-clamp-2 text-xs text-[var(--foreground)]/70">
+                    {prod.description}
+                  </p>
+                )}
+              </div>
+
+              <div className="mt-4 flex items-center justify-between border-t border-[var(--border)] pt-3">
+                <span
+                  className={
+                    prod.stock > 0
+                      ? "badge status-delivered"
+                      : "badge status-cancelled"
+                  }
+                >
+                  {prod.stock > 0 ? `${prod.stock} in stock` : "Out of stock"}
+                </span>
+
+                <Link
+                  href={`/products/${prod.id}`}
+                  className="rounded-md bg-[var(--accent)] px-3 py-1.5 text-xs font-medium text-[var(--accent-foreground)] transition hover:opacity-90"
+                >
+                  Details
+                </Link>
+              </div>
+            </article>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid gap-4 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-5 sm:grid-cols-3">
+        <div>
+          <p className="text-sm font-semibold">Member Tiers (BR4)</p>
+          <p className="mt-1 text-xs text-[var(--foreground)]/70">
+            Silver (RM 500+ spend) gets 5% off; Gold (RM 2,000+ spend) gets
+            10% off.
           </p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+        <div>
+          <p className="text-sm font-semibold">Free Shipping from RM 150 (BR5)</p>
+          <p className="mt-1 text-xs text-[var(--foreground)]/70">
+            Orders of RM 150 or more after discount ship free; otherwise RM 8.00
+            flat rate.
+          </p>
         </div>
-      </main>
-    </div>
+        <div>
+          <p className="text-sm font-semibold">Loyalty Points (BR9)</p>
+          <p className="mt-1 text-xs text-[var(--foreground)]/70">
+            Earn 1 loyalty point for every RM 1 spent once your order is
+            delivered.
+          </p>
+        </div>
+      </div>
+    </section>
   );
 }
