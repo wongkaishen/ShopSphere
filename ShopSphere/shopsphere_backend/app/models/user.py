@@ -54,14 +54,25 @@ class User(UserBase, table=True):
     id: int | None = Field(default=None, primary_key=True)
     hashed_password: str
     created_at: datetime = Field(default_factory=utcnow)
+    # Updated by the LoyaltyObserver when an order is delivered (BR4, BR9)
+    lifetime_spend: float = Field(default=0, ge=0)
+    loyalty_points: int = Field(default=0, ge=0)
 
     cart_items: list["CartItem"] = Relationship(back_populates="user", cascade_delete=True)
     orders: list["Order"] = Relationship(back_populates="user", cascade_delete=True)
+
+    @property
+    def member_tier(self) -> str:
+        from app.patterns.discount.tiers import member_tier_for
+
+        return member_tier_for(self.lifetime_spend)
 
 
 class UserPublic(UserBase):
     id: int
     created_at: datetime
+    member_tier: str = "NONE"
+    loyalty_points: int = 0
 
 
 class UsersPublic(SQLModel):
