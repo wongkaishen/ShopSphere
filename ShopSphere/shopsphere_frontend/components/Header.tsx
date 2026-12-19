@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 
 const navLinks = [
@@ -16,9 +17,16 @@ export default function Header() {
         <div className="flex items-center gap-3">
           <Link
             href="/"
-            className="text-lg font-bold tracking-tight text-[var(--foreground)]"
+            className="shrink-0"
           >
-            ShopSphere
+            <Image
+              src="/branding/shopsphere-logo.png"
+              alt="ShopSphere"
+              width={112}
+              height={48}
+              priority
+              className="h-10 w-auto sm:h-12"
+            />
           </Link>
           <span className="badge tier-none">HTML Prototype</span>
         </div>

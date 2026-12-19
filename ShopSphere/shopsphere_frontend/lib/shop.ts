@@ -66,7 +66,7 @@ export const MOCK_PRODUCTS: ProductItem[] = [
     stock: 48,
     category_id: 3,
     is_active: true,
-    image_url: null,
+    image_url: "/products/ceramicmug.png",
   },
   {
     id: 14,
@@ -77,7 +77,7 @@ export const MOCK_PRODUCTS: ProductItem[] = [
     stock: 15,
     category_id: 2,
     is_active: true,
-    image_url: null,
+    image_url: "/products/mechanicalkeyboard.png",
   },
   {
     id: 19,
@@ -88,7 +88,7 @@ export const MOCK_PRODUCTS: ProductItem[] = [
     stock: 22,
     category_id: 2,
     is_active: true,
-    image_url: null,
+    image_url: "/products/usbchub.jpg",
   },
   {
     id: 27,
@@ -99,7 +99,7 @@ export const MOCK_PRODUCTS: ProductItem[] = [
     stock: 9,
     category_id: 1,
     is_active: true,
-    image_url: null,
+    image_url: "/products/desk-lamp.png",
   },
   {
     id: 31,
@@ -110,7 +110,7 @@ export const MOCK_PRODUCTS: ProductItem[] = [
     stock: 30,
     category_id: 1,
     is_active: true,
-    image_url: null,
+    image_url: "/products/cushioncover.png",
   },
   {
     id: 35,
@@ -121,7 +121,7 @@ export const MOCK_PRODUCTS: ProductItem[] = [
     stock: 0,
     category_id: 3,
     is_active: true,
-    image_url: null,
+    image_url: "/products/carafe.png",
   },
 ];
 

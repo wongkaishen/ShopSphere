@@ -152,8 +152,8 @@ export default function OrdersPage() {
     <section className="space-y-6">
       <div className="flex flex-col justify-between gap-4 border-b border-[var(--border)] pb-4 sm:flex-row sm:items-end">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Order History</h1>
-          <p className="mt-1 text-sm text-[var(--foreground)]/75">
+          <h1 className="text-2xl font-bold tracking-tight text-black">Order History</h1>
+          <p className="mt-1 text-sm text-black">
             Review your past and active ShopSphere orders and open any order to track its status.
           </p>
         </div>

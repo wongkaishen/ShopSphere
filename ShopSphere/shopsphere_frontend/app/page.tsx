@@ -14,7 +14,7 @@ import {
 export default function HomePage() {
   const [categories, setCategories] = useState<CategoryItem[]>(MOCK_CATEGORIES);
   const [featured, setFeatured] = useState<ProductItem[]>(
-    MOCK_PRODUCTS.slice(0, 4)
+    MOCK_PRODUCTS.slice(0, 6)
   );
   const [usingMock, setUsingMock] = useState<boolean>(true);
 
@@ -25,7 +25,7 @@ export default function HomePage() {
       fetch(`${API_BASE}/api/v1/categories/`).then((r) =>
         r.ok ? r.json() : null
       ),
-      fetch(`${API_BASE}/api/v1/products/?limit=4&sort=newest`).then((r) =>
+      fetch(`${API_BASE}/api/v1/products/?limit=6&sort=newest`).then((r) =>
         r.ok ? r.json() : null
       ),
     ])
@@ -73,7 +73,7 @@ export default function HomePage() {
         <div className="mt-6 flex flex-wrap items-center gap-3">
           <Link
             href="/products"
-            className="rounded-md bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-[var(--accent-foreground)] transition hover:opacity-90"
+            className="rounded-md border border-black bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-[var(--accent-foreground)] transition hover:opacity-90"
           >
             Browse All Products
           </Link>
@@ -88,7 +88,9 @@ export default function HomePage() {
 
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-xl font-bold tracking-tight">Shop by Category</h2>
+          <h2 className="text-xl font-bold tracking-tight text-black">
+            Shop by Category
+          </h2>
           <Link
             href="/products"
             className="text-xs font-medium text-[var(--foreground)]/75 hover:text-[var(--foreground)] hover:underline"
@@ -102,7 +104,7 @@ export default function HomePage() {
             <Link
               key={cat.id}
               href={`/products?category_id=${cat.id}`}
-              className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-4 transition hover:bg-[var(--surface-muted)]"
+              className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-4 transition hover:bg-[var(--surface-muted)]/50"
             >
               <p className="text-sm font-semibold">{cat.name}</p>
               <p className="mt-1 text-xs text-[var(--foreground)]/65">
@@ -115,7 +117,9 @@ export default function HomePage() {
 
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-xl font-bold tracking-tight">Featured Products</h2>
+          <h2 className="text-xl font-bold tracking-tight text-black">
+            Featured Products
+          </h2>
           <Link
             href="/products"
             className="text-xs font-medium text-[var(--foreground)]/75 hover:text-[var(--foreground)] hover:underline"
@@ -131,16 +135,16 @@ export default function HomePage() {
               className="flex flex-col justify-between rounded-lg border border-[var(--border)] bg-[var(--surface)] p-4"
             >
               <div className="space-y-2">
-                <div className="flex h-32 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--background)] text-xs font-mono text-[var(--foreground)]/55">
+                <div className="flex items-center justify-center overflow-hidden rounded-md border border-[var(--border)] bg-[var(--background)] text-xs font-mono text-[var(--foreground)]/55">
                   {prod.image_url ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={prod.image_url}
                       alt={prod.name}
-                      className="h-full w-full rounded-md object-cover"
+                      className="block h-auto w-full rounded-md object-contain"
                     />
                   ) : (
-                    <span>{prod.name}</span>
+                    <span className="p-8">{prod.name}</span>
                   )}
                 </div>
 

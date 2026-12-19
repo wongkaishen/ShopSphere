@@ -151,8 +151,10 @@ function ProductsContent() {
     <section className="space-y-6">
       <div className="flex flex-col justify-between gap-4 border-b border-[var(--border)] pb-4 sm:flex-row sm:items-end">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Products</h1>
-          <p className="mt-1 text-sm text-[var(--foreground)]/75">
+          <h1 className="text-2xl font-bold tracking-tight text-black">
+            Products
+          </h1>
+          <p className="mt-1 text-sm text-black">
             Search, filter by category or price, and check live stock
             availability.
           </p>
@@ -317,16 +319,16 @@ function ProductsContent() {
               className="flex flex-col justify-between rounded-lg border border-[var(--border)] bg-[var(--surface)] p-4"
             >
               <div className="space-y-2">
-                <div className="flex h-36 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--background)] text-xs font-mono text-[var(--foreground)]/55">
+                <div className="flex items-center justify-center overflow-hidden rounded-md border border-[var(--border)] bg-[var(--background)] text-xs font-mono text-[var(--foreground)]/55">
                   {prod.image_url ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={prod.image_url}
                       alt={prod.name}
-                      className="h-full w-full rounded-md object-cover"
+                      className="block h-auto w-full rounded-md object-contain"
                     />
                   ) : (
-                    <span>{prod.name}</span>
+                    <span className="p-8">{prod.name}</span>
                   )}
                 </div>
 
