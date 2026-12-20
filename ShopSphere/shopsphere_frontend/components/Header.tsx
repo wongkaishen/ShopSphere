@@ -14,22 +14,19 @@ export default function Header() {
   return (
     <header className="border-b border-[var(--border)] bg-[var(--surface)]">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
-        <div className="flex items-center gap-3">
-          <Link
-            href="/"
-            className="shrink-0"
-          >
-            <Image
-              src="/branding/shopsphere-logo.png"
-              alt="ShopSphere"
-              width={112}
-              height={48}
-              priority
-              className="h-10 w-auto sm:h-12"
-            />
-          </Link>
-          <span className="badge tier-none">HTML Prototype</span>
-        </div>
+        <Link
+          href="/"
+          className="shrink-0"
+        >
+          <Image
+            src="/branding/shopsphere-logo.png"
+            alt="ShopSphere"
+            width={112}
+            height={48}
+            priority
+            className="h-10 w-auto sm:h-12"
+          />
+        </Link>
 
         <nav aria-label="Main navigation" className="flex flex-wrap items-center gap-2 sm:gap-4">
           {navLinks.map((item) => (
