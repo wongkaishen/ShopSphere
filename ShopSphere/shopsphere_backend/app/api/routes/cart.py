@@ -11,7 +11,7 @@ from app.models import (
     Product,
     User,
 )
-
+from app.models.cart import MAX_CART_QUANTITY
 from app.patterns.discount import PriceBreakdown, PricingContext, PricingEngine
 
 router = APIRouter(prefix="/cart", tags=["cart"])
@@ -49,7 +49,11 @@ def _get_cart_item(session: Session, user: User, product_id: int) -> CartItem | 
     ).first()
 
 
-def _check_stock(product: Product, quantity: int) -> None:
+def _check_quantity(product: Product, quantity: int) -> None:
+    if quantity > MAX_CART_QUANTITY:
+        raise HTTPException(
+            status_code=400, detail=f"You can order at most {MAX_CART_QUANTITY} of each product"
+        )
     if quantity > product.stock:
         raise HTTPException(status_code=400, detail=f"Only {product.stock} left in stock")
 
@@ -77,7 +81,7 @@ def add_to_cart(session: SessionDep, current_user: CurrentUser, item_in: CartIte
 
     cart_item = _get_cart_item(session, current_user, item_in.product_id)
     new_quantity = item_in.quantity + (cart_item.quantity if cart_item else 0)
-    _check_stock(product, new_quantity)
+    _check_quantity(product, new_quantity)
 
     if cart_item:
         cart_item.quantity = new_quantity
@@ -97,7 +101,7 @@ def update_cart_item(
     cart_item = _get_cart_item(session, current_user, product_id)
     if not cart_item:
         raise HTTPException(status_code=404, detail="Item is not in your cart")
-    _check_stock(cart_item.product, item_in.quantity)
+    _check_quantity(cart_item.product, item_in.quantity)
     cart_item.quantity = item_in.quantity
     session.add(cart_item)
     session.commit()

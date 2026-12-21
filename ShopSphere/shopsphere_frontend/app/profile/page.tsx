@@ -1,45 +1,11 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import { LoginRequired, Notice, StatePanel } from "@/components/ui";
+import { api, errorMessage, useAccessToken } from "@/lib/api";
+import { formatDate, formatRM, MemberTier, UserProfile } from "@/lib/shop";
 
-type MemberTierValue = "NONE" | "SILVER" | "GOLD";
-
-interface UserProfileData {
-  id: number;
-  email: string;
-  full_name: string | null;
-  is_active: boolean;
-  is_superuser: boolean;
-  created_at: string;
-  member_tier: MemberTierValue;
-  lifetime_spend: number;
-  loyalty_points: number;
-}
-
-const MOCK_PROFILE: UserProfileData = {
-  id: 101,
-  email: "aina.customer@example.com",
-  full_name: "Aina Customer",
-  is_active: true,
-  is_superuser: false,
-  created_at: "2026-08-15T08:00:00Z",
-  member_tier: "SILVER",
-  lifetime_spend: 820.0,
-  loyalty_points: 640,
-};
-
-function getTierBadgeClass(tier: MemberTierValue): string {
-  switch (tier) {
-    case "SILVER":
-      return "badge tier-silver";
-    case "GOLD":
-      return "badge tier-gold";
-    case "NONE":
-      return "badge tier-none";
-  }
-}
-
-function getTierDiscountLabel(tier: MemberTierValue): string {
+function getTierDiscountLabel(tier: MemberTier): string {
   switch (tier) {
     case "SILVER":
       return "5% member discount";
@@ -50,124 +16,31 @@ function getTierDiscountLabel(tier: MemberTierValue): string {
   }
 }
 
-function formatRM(amount: number): string {
-  return `RM ${amount.toFixed(2)}`;
-}
-
-function formatDate(iso: string): string {
-  const parsed = new Date(iso);
-  if (Number.isNaN(parsed.getTime())) return iso;
-  return parsed.toLocaleDateString("en-MY", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
-}
-
-export default function ProfilePage() {
-  const [profile, setProfile] = useState<UserProfileData>(MOCK_PROFILE);
-  const [usingMockData, setUsingMockData] = useState<boolean>(true);
-  const [fullName, setFullName] = useState<string>(
-    MOCK_PROFILE.full_name ?? "",
-  );
-  const [email, setEmail] = useState<string>(MOCK_PROFILE.email);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+function ProfileContent({ initial }: { initial: UserProfile }) {
+  const [profile, setProfile] = useState<UserProfile>(initial);
+  const [fullName, setFullName] = useState<string>(initial.full_name ?? "");
+  const [email, setEmail] = useState<string>(initial.email);
+  const [message, setMessage] = useState<{ kind: "success" | "error"; text: string } | null>(null);
   const [saving, setSaving] = useState<boolean>(false);
-
-  useEffect(() => {
-    const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
-    const token =
-      typeof window !== "undefined"
-        ? window.localStorage.getItem("access_token")
-        : null;
-    if (!token) return;
-
-    let active = true;
-    fetch(`${apiBase}/api/v1/users/me`, {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then((res) =>
-        res.ok ? res.json() : Promise.reject(new Error("API unavailable")),
-      )
-      .then((data) => {
-        if (!active || !data?.email) return;
-        const merged: UserProfileData = {
-          id: data.id ?? MOCK_PROFILE.id,
-          email: data.email,
-          full_name: data.full_name ?? null,
-          is_active: Boolean(data.is_active ?? true),
-          is_superuser: Boolean(data.is_superuser ?? false),
-          created_at: data.created_at ?? MOCK_PROFILE.created_at,
-          member_tier: data.member_tier ?? "NONE",
-          lifetime_spend: Number(data.lifetime_spend ?? 0),
-          loyalty_points: Number(data.loyalty_points ?? 0),
-        };
-        setProfile(merged);
-        setFullName(merged.full_name ?? "");
-        setEmail(merged.email);
-        setUsingMockData(false);
-      })
-      .catch(() => {
-        // Keep MOCK_PROFILE for prototype viewing
-      });
-
-    return () => {
-      active = false;
-    };
-  }, []);
 
   async function handleSaveProfile(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (saving) return;
     setSaving(true);
-    setStatusMessage(null);
-
-    const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
-    const token =
-      typeof window !== "undefined"
-        ? window.localStorage.getItem("access_token")
-        : null;
-
-    if (!usingMockData && token) {
-      try {
-        const res = await fetch(`${apiBase}/api/v1/users/me`, {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            full_name: fullName.trim() || null,
-            email: email.trim(),
-          }),
-        });
-        if (!res.ok) {
-          const err = await res.json().catch(() => ({}));
-          setStatusMessage(err?.detail || "Could not update profile.");
-          setSaving(false);
-          return;
-        }
-        const updated = await res.json();
-        setProfile((prev) => ({
-          ...prev,
-          full_name: updated.full_name ?? fullName.trim(),
-          email: updated.email ?? email.trim(),
-        }));
-        setStatusMessage("Profile updated.");
-        setSaving(false);
-        return;
-      } catch {
-        // Fall through to local prototype update
-      }
+    setMessage(null);
+    try {
+      const updated = await api<UserProfile>("/users/me", {
+        method: "PATCH",
+        body: { full_name: fullName.trim() || null, email: email.trim() },
+      });
+      setProfile(updated);
+      setFullName(updated.full_name ?? "");
+      setEmail(updated.email);
+      setMessage({ kind: "success", text: "Profile updated." });
+    } catch (err) {
+      setMessage({ kind: "error", text: errorMessage(err) });
+    } finally {
+      setSaving(false);
     }
-
-    setProfile((prev) => ({
-      ...prev,
-      full_name: fullName.trim() || null,
-      email: email.trim(),
-    }));
-    setStatusMessage("Prototype: Profile details updated locally.");
-    setSaving(false);
   }
 
   const nextTierThreshold =
@@ -195,12 +68,9 @@ export default function ProfilePage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <span className={getTierBadgeClass(profile.member_tier)}>
+          <span className={`badge tier-${profile.member_tier.toLowerCase()}`}>
             {profile.member_tier} Tier
           </span>
-          {usingMockData && (
-            <span className="badge tier-none">Sample Prototype Data</span>
-          )}
         </div>
       </div>
 
@@ -280,14 +150,7 @@ export default function ProfilePage() {
         >
           <h2 className="text-sm font-semibold">Edit Profile Details</h2>
 
-          {statusMessage && (
-            <div
-              role="status"
-              className="rounded-md border border-[var(--border)] bg-[var(--background)] px-3.5 py-2 text-xs"
-            >
-              {statusMessage}
-            </div>
-          )}
+          {message && <Notice kind={message.kind}>{message.text}</Notice>}
 
           <div>
             <label htmlFor="fullName" className="block text-xs font-medium">
@@ -296,6 +159,7 @@ export default function ProfilePage() {
             <input
               id="fullName"
               type="text"
+              maxLength={255}
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
               placeholder="Enter your full name"
@@ -328,4 +192,29 @@ export default function ProfilePage() {
       </div>
     </section>
   );
+}
+
+function ProfileLoader() {
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    api<UserProfile>("/users/me")
+      .then((data) => active && setProfile(data))
+      .catch((err) => active && setError(errorMessage(err)));
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (!profile) return <StatePanel>{error ?? "Loading your profile..."}</StatePanel>;
+  return <ProfileContent initial={profile} />;
+}
+
+export default function ProfilePage() {
+  const token = useAccessToken();
+  if (token === undefined) return <StatePanel>Loading your profile...</StatePanel>;
+  if (token === null) return <LoginRequired next="/profile" action="see your profile" />;
+  return <ProfileLoader key={token} />;
 }

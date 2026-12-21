@@ -2,8 +2,12 @@
 
 import logging
 
+from sqlalchemy import func
+
 from app.models.common import utcnow
 from app.models.order import OrderStatus, OrderStatusHistory
+from app.models.product import Product
+from app.models.user import User
 from app.patterns.order_events.subject import OrderEvent, OrderObserver
 from app.patterns.payment import get_payment_processor
 
@@ -18,7 +22,8 @@ class StockObserver(OrderObserver):
             return
         for item in event.order.items:
             if item.product is not None:  # product may have been deleted since
-                item.product.stock += item.quantity
+                # Added in SQL, so it can't overwrite a sale happening at the same time
+                item.product.stock = Product.stock + item.quantity
                 item.product.updated_at = utcnow()
         event.notes.append("Reserved stock released.")
 
@@ -47,8 +52,8 @@ class LoyaltyObserver(OrderObserver):
             return
         user = event.order.user
         points = int(event.order.total_amount)
-        user.loyalty_points += points
-        user.lifetime_spend = round(user.lifetime_spend + event.order.total_amount, 2)
+        user.loyalty_points = User.loyalty_points + points
+        user.lifetime_spend = func.round(User.lifetime_spend + event.order.total_amount, 2)
         event.notes.append(f"Loyalty points credited on delivery (+{points}).")
 
 

@@ -1,9 +1,10 @@
 from datetime import datetime
 from typing import TYPE_CHECKING
 
+from pydantic import field_validator
 from sqlmodel import Field, Relationship, SQLModel
 
-from app.models.common import utcnow
+from app.models.common import Money, reject_null, utcnow
 
 if TYPE_CHECKING:
     from app.models.cart import CartItem
@@ -24,6 +25,8 @@ class CategoryUpdate(SQLModel):
     name: str | None = Field(default=None, min_length=1, max_length=100)
     description: str | None = Field(default=None, max_length=500)
 
+    _no_null = field_validator("name", mode="before")(reject_null)
+
 
 class Category(CategoryBase, table=True):
     id: int | None = Field(default=None, primary_key=True)
@@ -40,7 +43,7 @@ class CategoryPublic(CategoryBase):
 class ProductBase(SQLModel):
     name: str = Field(min_length=1, max_length=255, index=True)
     description: str | None = Field(default=None, max_length=2000)
-    price: float = Field(ge=0)
+    price: float = Field(ge=0, sa_type=Money)
     stock: int = Field(default=0, ge=0)
     image_url: str | None = Field(default=None, max_length=500)
     is_active: bool = True
@@ -59,6 +62,8 @@ class ProductUpdate(SQLModel):
     image_url: str | None = Field(default=None, max_length=500)
     is_active: bool | None = None
     category_id: int | None = None
+
+    _no_null = field_validator("name", "price", "stock", "is_active", mode="before")(reject_null)
 
 
 class Product(ProductBase, table=True):

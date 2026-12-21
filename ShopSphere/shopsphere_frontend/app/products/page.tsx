@@ -3,29 +3,22 @@
 import { FormEvent, Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import {
-  API_BASE,
-  CategoryItem,
-  formatRM,
-  getAccessToken,
-  MOCK_CATEGORIES,
-  MOCK_PRODUCTS,
-  ProductItem,
-} from "@/lib/shop";
+import { StatePanel } from "@/components/ui";
+import { api, errorMessage } from "@/lib/api";
+import { CategoryItem, formatRM, Page, ProductItem } from "@/lib/shop";
 
 type SortOption = "newest" | "price_asc" | "price_desc" | "name";
 
 const PAGE_SIZE = 8;
 
-function ProductsContent() {
-  const searchParams = useSearchParams();
-  const initialCategory = searchParams.get("category_id") || "";
-
-  const [categories, setCategories] = useState<CategoryItem[]>(MOCK_CATEGORIES);
-  const [products, setProducts] = useState<ProductItem[]>(MOCK_PRODUCTS);
-  const [totalCount, setTotalCount] = useState<number>(MOCK_PRODUCTS.length);
-  const [usingMock, setUsingMock] = useState<boolean>(true);
-  const [loading, setLoading] = useState<boolean>(false);
+function Catalogue({ initialCategory }: { initialCategory: string }) {
+  const [categories, setCategories] = useState<CategoryItem[]>([]);
+  const [result, setResult] = useState<{
+    query: string;
+    products: ProductItem[];
+    count: number;
+    error: string | null;
+  } | null>(null);
 
   const [searchInput, setSearchInput] = useState<string>("");
   const [searchTerm, setSearchTerm] = useState<string>("");
@@ -37,95 +30,45 @@ function ProductsContent() {
   const [page, setPage] = useState<number>(0);
 
   useEffect(() => {
-    setCategoryId(searchParams.get("category_id") || "");
-    setPage(0);
-  }, [searchParams]);
-
-  useEffect(() => {
     let active = true;
-    fetch(`${API_BASE}/api/v1/categories/`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (active && Array.isArray(data) && data.length > 0) {
-          setCategories(data);
-        }
-      })
-      .catch(() => {});
+    api<CategoryItem[]>("/categories/")
+      .then((data) => active && setCategories(data))
+      .catch(() => {}); // the product request below reports connection problems
     return () => {
       active = false;
     };
   }, []);
 
+  const params = new URLSearchParams({
+    skip: String(page * PAGE_SIZE),
+    limit: String(PAGE_SIZE),
+    sort: sortBy,
+  });
+  if (categoryId) params.set("category_id", categoryId);
+  if (searchTerm.trim()) params.set("search", searchTerm.trim());
+  if (minPrice !== "") params.set("min_price", minPrice);
+  if (maxPrice !== "") params.set("max_price", maxPrice);
+  if (inStockOnly) params.set("in_stock", "true");
+  const query = params.toString();
+
   useEffect(() => {
     let active = true;
-    setLoading(true);
-
-    const params = new URLSearchParams();
-    params.set("skip", String(page * PAGE_SIZE));
-    params.set("limit", String(PAGE_SIZE));
-    params.set("sort", sortBy);
-    if (categoryId) params.set("category_id", categoryId);
-    if (searchTerm.trim()) params.set("search", searchTerm.trim());
-    if (minPrice !== "") params.set("min_price", minPrice);
-    if (maxPrice !== "") params.set("max_price", maxPrice);
-    if (inStockOnly) params.set("in_stock", "true");
-
-    const token = getAccessToken();
-    const headers: HeadersInit = token
-      ? { Authorization: `Bearer ${token}` }
-      : {};
-
-    fetch(`${API_BASE}/api/v1/products/?${params.toString()}`, { headers })
-      .then((res) =>
-        res.ok ? res.json() : Promise.reject(new Error("API error"))
+    api<Page<ProductItem>>(`/products/?${query}`)
+      .then(
+        ({ data, count }) => active && setResult({ query, products: data, count, error: null })
       )
-      .then((payload) => {
-        if (!active) return;
-        if (Array.isArray(payload?.data)) {
-          setProducts(payload.data);
-          setTotalCount(Number(payload.count ?? payload.data.length));
-          setUsingMock(false);
-        }
-      })
-      .catch(() => {
-        if (!active) return;
-        let list = [...MOCK_PRODUCTS];
-        if (categoryId) {
-          list = list.filter((p) => String(p.category_id) === categoryId);
-        }
-        if (searchTerm.trim()) {
-          const q = searchTerm.trim().toLowerCase();
-          list = list.filter(
-            (p) =>
-              p.name.toLowerCase().includes(q) ||
-              (p.description || "").toLowerCase().includes(q)
-          );
-        }
-        if (minPrice !== "" && !Number.isNaN(Number(minPrice))) {
-          list = list.filter((p) => p.price >= Number(minPrice));
-        }
-        if (maxPrice !== "" && !Number.isNaN(Number(maxPrice))) {
-          list = list.filter((p) => p.price <= Number(maxPrice));
-        }
-        if (inStockOnly) {
-          list = list.filter((p) => p.stock > 0);
-        }
-        if (sortBy === "price_asc") list.sort((a, b) => a.price - b.price);
-        if (sortBy === "price_desc") list.sort((a, b) => b.price - a.price);
-        if (sortBy === "name") list.sort((a, b) => a.name.localeCompare(b.name));
-
-        setTotalCount(list.length);
-        setProducts(list.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE));
-        setUsingMock(true);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
+      .catch(
+        (err) =>
+          active && setResult({ query, products: [], count: 0, error: errorMessage(err) })
+      );
     return () => {
       active = false;
     };
-  }, [page, sortBy, categoryId, searchTerm, minPrice, maxPrice, inStockOnly]);
+  }, [query]);
+
+  const loading = result?.query !== query;
+  const products = result?.products ?? [];
+  const totalCount = result?.count ?? 0;
 
   function handleSearchSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -164,9 +107,6 @@ function ProductsContent() {
           <span className="text-xs text-[var(--foreground)]/70">
             {totalCount} {totalCount === 1 ? "product" : "products"}
           </span>
-          {usingMock && (
-            <span className="badge tier-none">Sample Prototype Data</span>
-          )}
         </div>
       </div>
 
@@ -177,6 +117,7 @@ function ProductsContent() {
         >
           <input
             type="search"
+            maxLength={100}
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder="Search products by name..."
@@ -300,6 +241,8 @@ function ProductsContent() {
         <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-8 text-center text-sm text-[var(--foreground)]/70">
           Loading products...
         </div>
+      ) : result?.error ? (
+        <StatePanel>{result.error}</StatePanel>
       ) : products.length === 0 ? (
         <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-8 text-center">
           <p className="text-sm font-medium">No products match your filters.</p>
@@ -334,8 +277,7 @@ function ProductsContent() {
 
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] font-medium text-[var(--foreground)]/60">
-                    {categoryNameMap.get(prod.category_id) ||
-                      `Category #${prod.category_id}`}
+                    {prod.category_id !== null && categoryNameMap.get(prod.category_id)}
                   </span>
                   <span className="text-sm font-bold">
                     {formatRM(prod.price)}
@@ -401,6 +343,12 @@ function ProductsContent() {
       )}
     </section>
   );
+}
+
+function ProductsContent() {
+  const category = useSearchParams().get("category_id") ?? "";
+  // The key resets the filters when a different category link is followed
+  return <Catalogue key={category} initialCategory={category} />;
 }
 
 export default function ProductsPage() {

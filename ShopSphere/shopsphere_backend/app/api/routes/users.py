@@ -19,6 +19,13 @@ from app.models import (
 router = APIRouter(prefix="/users", tags=["users"])
 
 
+def _delete_account(session: SessionDep, user: User) -> None:
+    try:
+        crud.delete_user(session=session, db_user=user)
+    except crud.OrderError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+
+
 # ---------- Public ----------
 @router.post("/signup", response_model=UserPublic, status_code=status.HTTP_201_CREATED)
 def register_user(session: SessionDep, user_in: UserRegister):
@@ -64,8 +71,7 @@ def update_password_me(session: SessionDep, body: UpdatePassword, current_user: 
 def delete_user_me(session: SessionDep, current_user: CurrentUser):
     if current_user.is_superuser:
         raise HTTPException(status_code=403, detail="Admins are not allowed to delete themselves")
-    session.delete(current_user)
-    session.commit()
+    _delete_account(session, current_user)
     return Message(message="Account deleted successfully")
 
 
@@ -118,6 +124,5 @@ def delete_user(session: SessionDep, current_user: SuperUser, user_id: int):
         raise HTTPException(status_code=404, detail="User not found")
     if user.id == current_user.id:
         raise HTTPException(status_code=403, detail="Admins are not allowed to delete themselves")
-    session.delete(user)
-    session.commit()
+    _delete_account(session, user)
     return Message(message="User deleted successfully")

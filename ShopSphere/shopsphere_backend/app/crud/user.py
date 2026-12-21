@@ -1,7 +1,8 @@
-from sqlmodel import Session, select
+from sqlmodel import Session, col, select
 
 from app.core.security import get_password_hash, verify_password
-from app.models import User, UserCreate, UserUpdate
+from app.crud.order import OrderError, cancel_order
+from app.models import Order, OrderStatus, User, UserCreate, UserUpdate
 
 # Checked against when the email is unknown, so a failed login takes the
 # same time whether or not the account exists.
@@ -32,7 +33,7 @@ def update_user(*, session: Session, db_user: User, user_in: UserUpdate) -> User
 
 
 def get_user_by_email(*, session: Session, email: str) -> User | None:
-    return session.exec(select(User).where(User.email == email)).first()
+    return session.exec(select(User).where(User.email == email.strip().lower())).first()
 
 
 def authenticate(*, session: Session, email: str, password: str) -> User | None:
@@ -43,3 +44,25 @@ def authenticate(*, session: Session, email: str, password: str) -> User | None:
     if not verify_password(password, db_user.hashed_password):
         return None
     return db_user
+
+
+def delete_user(*, session: Session, db_user: User) -> None:
+    """Delete an account but keep its orders as sales records.
+
+    Unpaid orders are cancelled so their stock is released. Paid or shipped
+    orders must be finished (or cancelled and refunded) first.
+    """
+    open_orders = session.exec(
+        select(Order).where(
+            Order.user_id == db_user.id,
+            col(Order.status).in_([OrderStatus.pending, OrderStatus.paid, OrderStatus.shipped]),
+        )
+    ).all()
+    if any(order.status != OrderStatus.pending for order in open_orders):
+        raise OrderError(
+            "This account has paid orders in progress. Cancel them or wait for delivery first."
+        )
+    for order in open_orders:
+        cancel_order(session=session, order=order, actor="System", note="Account deleted.")
+    session.delete(db_user)
+    session.commit()

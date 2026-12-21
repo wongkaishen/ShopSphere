@@ -1,10 +1,10 @@
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from pydantic import EmailStr
+from pydantic import field_validator
 from sqlmodel import Field, Relationship, SQLModel
 
-from app.models.common import utcnow
+from app.models.common import LowerEmail, Money, reject_null, utcnow
 
 if TYPE_CHECKING:
     from app.models.cart import CartItem
@@ -12,7 +12,7 @@ if TYPE_CHECKING:
 
 
 class UserBase(SQLModel):
-    email: EmailStr = Field(unique=True, index=True, max_length=255)
+    email: LowerEmail = Field(unique=True, index=True, max_length=255)
     full_name: str | None = Field(default=None, max_length=255)
     is_active: bool = True
     is_superuser: bool = False
@@ -25,24 +25,28 @@ class UserCreate(UserBase):
 
 # Public sign-up (cannot set is_superuser)
 class UserRegister(SQLModel):
-    email: EmailStr = Field(max_length=255)
+    email: LowerEmail = Field(max_length=255)
     password: str = Field(min_length=8, max_length=128)
     full_name: str | None = Field(default=None, max_length=255)
 
 
 # Admin updates any user
 class UserUpdate(SQLModel):
-    email: EmailStr | None = Field(default=None, max_length=255)
+    email: LowerEmail | None = Field(default=None, max_length=255)
     full_name: str | None = Field(default=None, max_length=255)
     password: str | None = Field(default=None, min_length=8, max_length=128)
     is_active: bool | None = None
     is_superuser: bool | None = None
 
+    _no_null = field_validator("email", "is_active", "is_superuser", mode="before")(reject_null)
+
 
 # A user updates their own profile
 class UserUpdateMe(SQLModel):
-    email: EmailStr | None = Field(default=None, max_length=255)
+    email: LowerEmail | None = Field(default=None, max_length=255)
     full_name: str | None = Field(default=None, max_length=255)
+
+    _no_null = field_validator("email", mode="before")(reject_null)
 
 
 class UpdatePassword(SQLModel):
@@ -55,11 +59,12 @@ class User(UserBase, table=True):
     hashed_password: str
     created_at: datetime = Field(default_factory=utcnow)
     # Updated by the LoyaltyObserver when an order is delivered (BR4, BR9)
-    lifetime_spend: float = Field(default=0, ge=0)
+    lifetime_spend: float = Field(default=0, ge=0, sa_type=Money)
     loyalty_points: int = Field(default=0, ge=0)
 
     cart_items: list["CartItem"] = Relationship(back_populates="user", cascade_delete=True)
-    orders: list["Order"] = Relationship(back_populates="user", cascade_delete=True)
+    # Orders are kept as sales records when the account goes; user_id is set to NULL
+    orders: list["Order"] = Relationship(back_populates="user")
 
     @property
     def member_tier(self) -> str:
@@ -72,6 +77,7 @@ class UserPublic(UserBase):
     id: int
     created_at: datetime
     member_tier: str = "NONE"
+    lifetime_spend: float = 0
     loyalty_points: int = 0
 
 

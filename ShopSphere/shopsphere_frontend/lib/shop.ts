@@ -1,4 +1,7 @@
+import { api, ApiError } from "@/lib/api";
+
 export type MemberTier = "NONE" | "SILVER" | "GOLD";
+export type OrderStatus = "pending" | "paid" | "shipped" | "delivered" | "cancelled";
 
 export interface CategoryItem {
   id: number;
@@ -8,18 +11,18 @@ export interface CategoryItem {
 export interface ProductItem {
   id: number;
   name: string;
-  description?: string | null;
+  description: string | null;
   price: number;
   stock: number;
-  category_id: number;
-  is_active?: boolean;
-  image_url?: string | null;
+  category_id: number | null;
+  is_active: boolean;
+  image_url: string | null;
 }
 
 export interface CartItemView {
   product_id: number;
   product_name: string;
-  image_url?: string | null;
+  image_url: string | null;
   unit_price: number;
   quantity: number;
   subtotal: number;
@@ -44,334 +47,204 @@ export interface PriceBreakdownView {
   member_tier: MemberTier;
 }
 
-export const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+export interface OrderView {
+  id: number;
+  user_id: number | null;
+  status: OrderStatus;
+  subtotal: number;
+  discount_total: number;
+  shipping_fee: number;
+  total_amount: number;
+  voucher_code: string | null;
+  payment_method: string | null;
+  payment_reference: string | null;
+  shipping_address: string;
+  created_at: string;
+  updated_at: string;
+  items: Array<{
+    product_id: number | null;
+    product_name: string;
+    unit_price: number;
+    quantity: number;
+  }>;
+  history: Array<{
+    id: number;
+    from_status: OrderStatus | null;
+    to_status: OrderStatus;
+    changed_by_label: string;
+    changed_at: string;
+    note: string | null;
+  }>;
+}
 
-const GUEST_CART_KEY = "shopsphere_guest_cart_v1";
-const CHECKOUT_PRICING_KEY = "shopsphere_checkout_pricing_v1";
+export interface Page<T> {
+  data: T[];
+  count: number;
+}
 
-export const MOCK_CATEGORIES: CategoryItem[] = [
-  { id: 1, name: "Smartphones" },
-  { id: 2, name: "Tablets" },
-  { id: 3, name: "Wearables" },
-  { id: 4, name: "Audio" },
-  { id: 5, name: "Accessories & Power" },
-];
+export interface UserProfile {
+  id: number;
+  email: string;
+  full_name: string | null;
+  is_active: boolean;
+  is_superuser: boolean;
+  created_at: string;
+  member_tier: MemberTier;
+  lifetime_spend: number;
+  loyalty_points: number;
+}
 
-export const MOCK_PRODUCTS: ProductItem[] = [
-  {
-    id: 11,
-    name: "Nova X 5G Smartphone (256GB)",
-    description:
-      "6.7-inch 120Hz AMOLED display, 50MP triple camera, 5000mAh battery with 45W fast charging. 1-year manufacturer warranty.",
-    price: 2499.00,
-    stock: 18,
-    category_id: 1,
-    is_active: true,
-    image_url: null,
-  },
-  {
-    id: 41,
-    name: "AirBeat Pro ANC Wireless Earbuds",
-    description:
-      "Active noise cancellation, transparency mode, Bluetooth 5.3, and up to 30 hours total playtime with the charging case.",
-    price: 449.00,
-    stock: 40,
-    category_id: 4,
-    is_active: true,
-    image_url: null,
-  },
-  {
-    id: 31,
-    name: "Pulse Smartwatch 2 (GPS)",
-    description:
-      "1.4-inch always-on AMOLED, built-in GPS, heart-rate and SpO2 tracking, 5ATM water resistance, up to 10 days battery.",
-    price: 799.00,
-    stock: 25,
-    category_id: 3,
-    is_active: true,
-    image_url: null,
-  },
-  {
-    id: 21,
-    name: "TabPro 11-inch Tablet (128GB, Wi-Fi)",
-    description:
-      "11-inch 2.5K display, octa-core processor, quad speakers, and stylus support for notes and sketching.",
-    price: 1899.00,
-    stock: 12,
-    category_id: 2,
-    is_active: true,
-    image_url: null,
-  },
-  {
-    id: 51,
-    name: "65W GaN USB-C Fast Charger",
-    description:
-      "Compact dual-port (USB-C + USB-A) GaN charger with PD 3.0 and PPS support for phones, tablets, and laptops.",
-    price: 129.00,
-    stock: 60,
-    category_id: 5,
-    is_active: true,
-    image_url: null,
-  },
-  {
-    id: 52,
-    name: "20,000mAh Power Bank (22.5W)",
-    description:
-      "High-capacity power bank with USB-C in/out and 22.5W fast charging. Charges most phones 4 times. Flight-safe.",
-    price: 119.00,
-    stock: 35,
-    category_id: 5,
-    is_active: true,
-    image_url: null,
-  },
-  {
-    id: 12,
-    name: "Nova Lite 5G Smartphone (128GB)",
-    description:
-      "6.5-inch 90Hz display, 50MP dual camera, 5000mAh battery, and expandable storage up to 1TB.",
-    price: 1099.00,
-    stock: 6,
-    category_id: 1,
-    is_active: true,
-    image_url: null,
-  },
-  {
-    id: 42,
-    name: "BassGo Portable Bluetooth Speaker",
-    description:
-      "IPX7 waterproof speaker with deep bass, 12-hour battery, and stereo pairing for two speakers.",
-    price: 229.00,
-    stock: 6,
-    category_id: 4,
-    is_active: true,
-    image_url: null,
-  },
-  {
-    id: 32,
-    name: "FitBand 5 Fitness Tracker",
-    description:
-      "Slim fitness band with 1.1-inch AMOLED, sleep and stress tracking, 100+ workout modes, and 14-day battery.",
-    price: 199.00,
-    stock: 0,
-    category_id: 3,
-    is_active: true,
-    image_url: null,
-  },
-  {
-    id: 53,
-    name: "Braided USB-C to USB-C Cable (1m, 60W)",
-    description:
-      "Nylon-braided cable supporting 60W fast charging and 480Mbps data transfer, tested for 20,000+ bends.",
-    price: 39.00,
-    stock: 120,
-    category_id: 5,
-    is_active: true,
-    image_url: null,
-  },
-  {
-    id: 54,
-    name: "Magnetic Clear Phone Case",
-    description:
-      "Shock-absorbing clear case with built-in magnet ring for wireless charging and magnetic mounts. Anti-yellowing.",
-    price: 59.00,
-    stock: 45,
-    category_id: 5,
-    is_active: true,
-    image_url: null,
-  },
-  {
-    id: 55,
-    name: "Tempered Glass Screen Protector (2-pack)",
-    description:
-      "9H hardness, 0.33mm tempered glass with oleophobic coating and easy-install alignment frame.",
-    price: 35.00,
-    stock: 90,
-    category_id: 5,
-    is_active: true,
-    image_url: null,
-  },
-];
+/** Same limit as MAX_CART_QUANTITY in the backend. */
+export const MAX_CART_QUANTITY = 99;
 
+export function maxQuantity(stock: number): number {
+  return Math.max(0, Math.min(stock, MAX_CART_QUANTITY));
+}
+
+// ---------- Formatting ----------
 export function formatRM(value: number): string {
-  return `RM ${Number(value || 0).toFixed(2)}`;
+  return `RM ${value.toFixed(2)}`;
 }
 
-export function getAccessToken(): string | null {
-  if (typeof window === "undefined") return null;
-  return window.localStorage.getItem("access_token");
+export function formatDate(iso: string): string {
+  return new Date(iso).toLocaleDateString("en-MY", { dateStyle: "medium" });
 }
 
-interface GuestStoredEntry {
+export function formatDateTime(iso: string): string {
+  return new Date(iso).toLocaleString("en-MY", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+}
+
+// ---------- Guest cart (kept in the browser until the customer signs in) ----------
+const GUEST_CART_KEY = "shopsphere_guest_cart_v1";
+
+interface GuestEntry {
   product_id: number;
   quantity: number;
 }
 
-export function readGuestCartEntries(): GuestStoredEntry[] {
+export function readGuestCart(): GuestEntry[] {
   if (typeof window === "undefined") return [];
   try {
-    const raw = window.localStorage.getItem(GUEST_CART_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    const parsed = JSON.parse(window.localStorage.getItem(GUEST_CART_KEY) ?? "[]");
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (e) => Number.isInteger(e?.product_id) && Number.isInteger(e?.quantity) && e.quantity > 0
+    );
   } catch {
     return [];
   }
 }
 
-export function writeGuestCartEntries(entries: GuestStoredEntry[]): void {
-  if (typeof window === "undefined") return;
+export function writeGuestCart(entries: GuestEntry[]): void {
   window.localStorage.setItem(GUEST_CART_KEY, JSON.stringify(entries));
 }
 
-export function buildCartFromGuestEntries(
-  entries: GuestStoredEntry[],
-  catalog: ProductItem[] = MOCK_PRODUCTS
-): CartResponse {
-  const items: CartItemView[] = [];
-  for (const entry of entries) {
-    const prod = catalog.find((p) => p.id === entry.product_id);
-    if (!prod) continue;
-    const clampedQty = Math.max(
-      1,
-      Math.min(entry.quantity, Math.max(1, prod.stock))
-    );
-    const subtotal = Number((prod.price * clampedQty).toFixed(2));
-    items.push({
-      product_id: prod.id,
-      product_name: prod.name,
-      image_url: prod.image_url ?? null,
-      unit_price: prod.price,
-      quantity: clampedQty,
-      subtotal,
-      stock: prod.stock,
-      is_available: prod.stock >= clampedQty && prod.stock > 0,
-    });
-  }
-  const total_items = items.reduce((acc, i) => acc + i.quantity, 0);
-  const total_amount = Number(
-    items.reduce((acc, i) => acc + i.subtotal, 0).toFixed(2)
+/** Look up the guest's items in the live catalogue. Products no longer sold are dropped. */
+export async function loadGuestCart(): Promise<CartResponse> {
+  const entries = readGuestCart();
+  const products = await Promise.all(
+    entries.map((entry) =>
+      api<ProductItem>(`/products/${entry.product_id}`).catch((error) => {
+        if (error instanceof ApiError && error.status === 404) return null;
+        throw error;
+      })
+    )
   );
-  return { items, total_items, total_amount };
-}
 
-interface DemoVoucherRule {
-  code: string;
-  type: "FIXED" | "PERCENT";
-  value: number;
-  minSpend: number;
-  maxDiscount?: number;
-}
-
-const DEMO_VOUCHERS: Record<string, DemoVoucherRule> = {
-  RAYA10: {
-    code: "RAYA10",
-    type: "FIXED",
-    value: 10.0,
-    minSpend: 100.0,
-  },
-  SAVE15: {
-    code: "SAVE15",
-    type: "FIXED",
-    value: 15.0,
-    minSpend: 120.0,
-  },
-  VIP10: {
-    code: "VIP10",
-    type: "PERCENT",
-    value: 0.1,
-    minSpend: 50.0,
-    maxDiscount: 30.0,
-  },
-};
-
-/**
- * Strategy pricing breakdown (BR3–BR5) without needing a backend endpoint yet:
- * - Member tier: SILVER = 5%, GOLD = 10%, NONE = 0%
- * - Single voucher code (RAYA10, SAVE15, VIP10)
- * - Total discount capped at subtotal
- * - Free shipping if after-discount >= RM 150, otherwise RM 8.00 flat fee
- */
-export function calculatePriceBreakdown(
-  subtotal: number,
-  tier: MemberTier = "NONE",
-  rawVoucherCode = ""
-): PriceBreakdownView {
-  const cleanSub = Math.max(0, Number(subtotal || 0));
-  const discounts: Array<{ label: string; amount: number }> = [];
-
-  if (cleanSub > 0) {
-    if (tier === "SILVER") {
-      discounts.push({
-        label: "Member discount (SILVER 5%)",
-        amount: Number((cleanSub * 0.05).toFixed(2)),
-      });
-    } else if (tier === "GOLD") {
-      discounts.push({
-        label: "Member discount (GOLD 10%)",
-        amount: Number((cleanSub * 0.1).toFixed(2)),
-      });
-    }
+  const items = entries.flatMap<CartItemView>((entry, i) => {
+    const product = products[i];
+    if (!product) return [];
+    return {
+      product_id: product.id,
+      product_name: product.name,
+      image_url: product.image_url,
+      unit_price: product.price,
+      quantity: entry.quantity,
+      subtotal: Number((product.price * entry.quantity).toFixed(2)),
+      stock: product.stock,
+      is_available: product.stock >= entry.quantity,
+    };
+  });
+  if (items.length < entries.length) {
+    const sold = new Set(items.map((item) => item.product_id));
+    writeGuestCart(readGuestCart().filter((entry) => sold.has(entry.product_id)));
   }
-
-  const trimmedCode = rawVoucherCode.trim().toUpperCase();
-  let appliedVoucher: string | null = null;
-  let voucher_message: string | null = null;
-
-  if (trimmedCode) {
-    const rule = DEMO_VOUCHERS[trimmedCode];
-    if (!rule) {
-      voucher_message = `Voucher "${trimmedCode}" is invalid. Try RAYA10, SAVE15, or VIP10.`;
-    } else if (cleanSub < rule.minSpend) {
-      voucher_message = `Voucher ${rule.code} requires a minimum subtotal of ${formatRM(rule.minSpend)}.`;
-    } else {
-      appliedVoucher = rule.code;
-      const voucherAmount =
-        rule.type === "FIXED"
-          ? rule.value
-          : Math.min(
-              Number((cleanSub * rule.value).toFixed(2)),
-              rule.maxDiscount ?? Number.POSITIVE_INFINITY
-            );
-      discounts.push({
-        label: `Voucher ${rule.code}`,
-        amount: Number(voucherAmount.toFixed(2)),
-      });
-      voucher_message = `Applied voucher ${rule.code}.`;
-    }
-  }
-
-  const rawDiscount = discounts.reduce((sum, d) => sum + d.amount, 0);
-  const discount_total = Number(Math.min(rawDiscount, cleanSub).toFixed(2));
-  const afterDiscount = Math.max(0, cleanSub - discount_total);
-  const shipping_fee =
-    afterDiscount === 0 ? 0 : afterDiscount >= 150 ? 0 : 8.0;
-  const total = Number((afterDiscount + shipping_fee).toFixed(2));
-
   return {
-    subtotal: Number(cleanSub.toFixed(2)),
-    discounts,
-    discount_total,
-    shipping_fee,
-    total,
-    applied_voucher: appliedVoucher,
-    voucher_message,
-    member_tier: tier,
+    items,
+    total_items: items.reduce((sum, item) => sum + item.quantity, 0),
+    total_amount: Number(items.reduce((sum, item) => sum + item.subtotal, 0).toFixed(2)),
   };
 }
 
-export function saveCheckoutPricing(breakdown: PriceBreakdownView): void {
-  if (typeof window === "undefined") return;
-  window.localStorage.setItem(CHECKOUT_PRICING_KEY, JSON.stringify(breakdown));
+/**
+ * Move the guest cart into the account after signing in. Items that can't be
+ * added stay in the browser; the reasons are returned so they can be shown.
+ */
+export async function mergeGuestCart(): Promise<string[]> {
+  const problems: string[] = [];
+  for (const entry of readGuestCart()) {
+    try {
+      await api("/cart/items", { method: "POST", body: entry });
+    } catch (error) {
+      if (!(error instanceof ApiError && error.status === 404)) {
+        problems.push(error instanceof Error ? error.message : "Could not add an item");
+        continue;
+      }
+    }
+    writeGuestCart(readGuestCart().filter((e) => e.product_id !== entry.product_id));
+  }
+  return problems;
 }
 
-export function readCheckoutPricing(): PriceBreakdownView | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = window.localStorage.getItem(CHECKOUT_PRICING_KEY);
-    if (!raw) return null;
-    return JSON.parse(raw) as PriceBreakdownView;
-  } catch {
-    return null;
+// ---------- Price preview for guests ----------
+interface VoucherRule {
+  minSpend: number;
+  discount: (subtotal: number) => number;
+}
+
+const VOUCHERS: Record<string, VoucherRule> = {
+  RAYA10: { minSpend: 100, discount: () => 10 },
+  SAVE15: { minSpend: 120, discount: () => 15 },
+  VIP10: { minSpend: 50, discount: (subtotal) => Math.min(subtotal * 0.1, 30) },
+};
+
+/**
+ * Guests have no server cart to price, so this mirrors BR3 and BR5 from
+ * app/patterns/discount for the preview. Signed-in customers always get their
+ * prices from GET /cart/pricing, and the server decides what an order costs.
+ */
+export function previewGuestPrice(subtotal: number, voucher: string): PriceBreakdownView {
+  const code = voucher.trim().toUpperCase();
+  const rule = Object.hasOwn(VOUCHERS, code) ? VOUCHERS[code] : undefined;
+  const discounts: PriceBreakdownView["discounts"] = [];
+  let message: string | null = null;
+
+  if (code && !rule) {
+    message = `Voucher "${code}" is invalid. Try ${Object.keys(VOUCHERS).join(", ")}.`;
+  } else if (rule && subtotal < rule.minSpend) {
+    message = `Voucher ${code} requires a minimum subtotal of ${formatRM(rule.minSpend)}.`;
+  } else if (rule) {
+    discounts.push({
+      label: `Voucher ${code}`,
+      amount: Number(rule.discount(subtotal).toFixed(2)),
+    });
+    message = `Applied voucher ${code}.`;
   }
+
+  const discount_total = discounts.reduce((sum, d) => sum + d.amount, 0);
+  const afterDiscount = Number((subtotal - discount_total).toFixed(2));
+  const shipping_fee = afterDiscount === 0 || afterDiscount >= 150 ? 0 : 8;
+  return {
+    subtotal,
+    discounts,
+    discount_total,
+    shipping_fee,
+    total: Number((afterDiscount + shipping_fee).toFixed(2)),
+    applied_voucher: discounts.length > 0 ? code : null,
+    voucher_message: message,
+    member_tier: "NONE",
+  };
 }

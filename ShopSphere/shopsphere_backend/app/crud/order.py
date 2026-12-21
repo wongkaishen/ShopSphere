@@ -1,8 +1,8 @@
 from datetime import timedelta
 
-from sqlmodel import Session, col, select
+from sqlmodel import Session, col, delete, select, update
 
-from app.models import CartItem, Order, OrderItem, OrderStatus, User, utcnow
+from app.models import CartItem, Order, OrderItem, OrderStatus, Product, User, utcnow
 from app.patterns.discount import PricingContext, PricingEngine
 from app.patterns.order_events import OrderEvent, create_order_subject
 from app.patterns.payment import PaymentMethod, get_payment_processor
@@ -37,9 +37,17 @@ def _transition(
     if new_status not in ALLOWED_TRANSITIONS[old]:
         raise OrderError(f"Order cannot move from {old.value} to {new_status.value}")
 
-    order.status = new_status
-    order.updated_at = utcnow()
+    # Only succeeds if nobody else changed the status since we read it, so two
+    # simultaneous cancels (or a payment and a cancel) can't both take effect.
     session.add(order)
+    changed = session.exec(
+        update(Order)
+        .where(col(Order.id) == order.id, col(Order.status) == old)
+        .values(status=new_status, updated_at=utcnow())
+    )
+    if changed.rowcount != 1:
+        session.rollback()
+        raise OrderError("This order was just updated. Please refresh and try again.")
     create_order_subject().notify(  # Observer pattern
         OrderEvent(
             session=session, order=order, old_status=old, new_status=new_status, actor=actor, note=note
@@ -82,10 +90,20 @@ def create_order_from_cart(
         total_amount=breakdown.total,
         voucher_code=breakdown.applied_voucher,
     )
-    for cart_item in cart_items:
+    # Take the stock in the database itself: the condition makes it impossible for
+    # two simultaneous checkouts to sell the same unit. Fixed order avoids deadlocks.
+    for cart_item in sorted(cart_items, key=lambda ci: ci.product_id):
         product = cart_item.product
-        product.stock -= cart_item.quantity
-        product.updated_at = utcnow()
+        reserved = session.exec(
+            update(Product)
+            .where(col(Product.id) == product.id, col(Product.stock) >= cart_item.quantity)
+            .values(stock=col(Product.stock) - cart_item.quantity, updated_at=utcnow())
+            .execution_options(synchronize_session=False)
+        )
+        if reserved.rowcount != 1:
+            name = product.name
+            session.rollback()
+            raise OrderError(f"'{name}' has just sold out or has too few left in stock")
         order.items.append(
             OrderItem(
                 product_id=product.id,
@@ -94,7 +112,15 @@ def create_order_from_cart(
                 quantity=cart_item.quantity,
             )
         )
-        session.delete(cart_item)
+
+    emptied = session.exec(
+        delete(CartItem)
+        .where(col(CartItem.id).in_([ci.id for ci in cart_items]))
+        .execution_options(synchronize_session=False)
+    )
+    if emptied.rowcount != len(cart_items):  # the same cart was checked out twice at once
+        session.rollback()
+        raise OrderError("Your cart has just changed. Please review it and try again.")
 
     session.add(order)
     session.flush()  # gives the order an id for the history row
@@ -125,18 +151,25 @@ def pay_order(*, session: Session, order: Order, method: PaymentMethod, details:
 
     order.payment_method = method.value
     order.payment_reference = result.reference
-    return _transition(
-        session=session,
-        order=order,
-        new_status=OrderStatus.paid,
-        actor=gateway_label,
-        note=f"Payment confirmed (Ref: {result.reference}).",
-    )
+    amount = order.total_amount
+    try:
+        return _transition(
+            session=session,
+            order=order,
+            new_status=OrderStatus.paid,
+            actor=gateway_label,
+            note=f"Payment confirmed (Ref: {result.reference}).",
+        )
+    except OrderError:  # cancelled or expired while the gateway was charging
+        processor.process_refund(result.reference, amount)
+        raise
 
 
-def cancel_order(*, session: Session, order: Order, actor: str = "Customer") -> Order:
+def cancel_order(
+    *, session: Session, order: Order, actor: str = "Customer", note: str | None = None
+) -> Order:
     """Cancel an order that has not shipped yet (BR8). Observers restore stock and request refunds."""
-    return _transition(session=session, order=order, new_status=OrderStatus.cancelled, actor=actor)
+    return _transition(session=session, order=order, new_status=OrderStatus.cancelled, actor=actor, note=note)
 
 
 def update_order_status(*, session: Session, order: Order, status: OrderStatus, actor: str = "Admin") -> Order:
@@ -144,17 +177,22 @@ def update_order_status(*, session: Session, order: Order, status: OrderStatus, 
 
 
 def expire_unpaid_orders(session: Session) -> int:
-    """BR6: cancel pending orders older than 30 minutes. Called whenever orders are read."""
+    """BR6: cancel pending orders older than 30 minutes. Runs every minute (app/main.py) and when orders are read."""
     cutoff = utcnow() - UNPAID_ORDER_TIMEOUT
     stale = session.exec(
         select(Order).where(col(Order.status) == OrderStatus.pending, col(Order.created_at) < cutoff)
     ).all()
+    expired = 0
     for order in stale:
-        _transition(
-            session=session,
-            order=order,
-            new_status=OrderStatus.cancelled,
-            actor="System",
-            note="Unpaid for 30 minutes; order cancelled automatically.",
-        )
-    return len(stale)
+        try:
+            _transition(
+                session=session,
+                order=order,
+                new_status=OrderStatus.cancelled,
+                actor="System",
+                note="Unpaid for 30 minutes; order cancelled automatically.",
+            )
+            expired += 1
+        except OrderError:
+            continue  # paid or cancelled by someone else in the meantime
+    return expired

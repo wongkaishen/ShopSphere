@@ -54,7 +54,14 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _enforce_production_secrets(self) -> "Settings":
-        if self.ENVIRONMENT != "local" and self.FIRST_SUPERUSER_PASSWORD == "changethis":
+        if self.ENVIRONMENT == "local":
+            return self
+        # An unset key is random per process, which breaks logins on restart or with many workers
+        if "SECRET_KEY" not in self.model_fields_set or self.SECRET_KEY == "changethis":
+            raise ValueError(
+                "Set SECRET_KEY to a random value in .env before running outside the local environment."
+            )
+        if self.FIRST_SUPERUSER_PASSWORD == "changethis":
             raise ValueError(
                 "FIRST_SUPERUSER_PASSWORD is still 'changethis'; set it in .env "
                 "before running outside the local environment."

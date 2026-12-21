@@ -11,6 +11,9 @@ if TYPE_CHECKING:
     from app.models.user import User
 
 
+MAX_CART_QUANTITY = 99
+
+
 class CartItem(SQLModel, table=True):
     __table_args__ = (UniqueConstraint("user_id", "product_id"),)
 
@@ -26,11 +29,11 @@ class CartItem(SQLModel, table=True):
 
 class CartItemAdd(SQLModel):
     product_id: int
-    quantity: int = Field(default=1, ge=1, le=99)
+    quantity: int = Field(default=1, ge=1, le=MAX_CART_QUANTITY)
 
 
 class CartItemUpdate(SQLModel):
-    quantity: int = Field(ge=1, le=99)
+    quantity: int = Field(ge=1, le=MAX_CART_QUANTITY)
 
 
 class CartItemPublic(SQLModel):
