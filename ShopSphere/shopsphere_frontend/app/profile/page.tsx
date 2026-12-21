@@ -185,8 +185,10 @@ export default function ProfilePage() {
     <section className="space-y-6">
       <div className="flex flex-col justify-between gap-4 border-b border-[var(--border)] pb-4 sm:flex-row sm:items-end">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Member Profile</h1>
-          <p className="mt-1 text-sm text-[var(--foreground)]/75">
+          <h1 className="text-2xl font-bold tracking-tight text-black">
+            Member Profile
+          </h1>
+          <p className="mt-1 text-sm text-black">
             View your account details, membership tier, lifetime spend, and
             loyalty points.
           </p>

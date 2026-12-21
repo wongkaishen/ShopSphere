@@ -19,18 +19,23 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
+    --background: #1e5c2e;
     --foreground: #ededed;
-    --surface: #111827;
-    --surface-muted: #1f2937;
-    --border: #374151;
+    --surface: #28743c;
+    --surface-muted: #ffffff;
+    --border: #000000;
     --accent: #f8fafc;
     --accent-foreground: #0f172a;
   }
 }
 
 body {
-  background: var(--background);
+  background-color: var(--background);
+  background-image: url("/background.jpg");
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+  background-attachment: fixed;
   color: var(--foreground);
   font-family: var(--font-sans), Arial, Helvetica, sans-serif;
 }
