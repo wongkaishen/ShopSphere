@@ -41,13 +41,13 @@ const MOCK_ORDER_DETAILS: Record<number, OrderDetail> = {
     id: 5001,
     user_id: 101,
     status: "paid",
-    total_amount: 161.0,
+    total_amount: 1134.0,
     shipping_address: "12 Jalan Ampang, 50450 Kuala Lumpur, Malaysia",
     created_at: "2026-12-10T09:30:00Z",
     updated_at: "2026-12-10T09:35:00Z",
     items: [
-      { product_id: 11, product_name: "Ceramic Mug", unit_price: 45.0, quantity: 2 },
-      { product_id: 27, product_name: "Desk Lamp", unit_price: 90.0, quantity: 1 },
+      { product_id: 12, product_name: "Nova Lite 5G Smartphone (128GB)", unit_price: 1099.0, quantity: 1 },
+      { product_id: 55, product_name: "Tempered Glass Screen Protector (2-pack)", unit_price: 35.0, quantity: 1 },
     ],
     history: [
       {
@@ -72,12 +72,12 @@ const MOCK_ORDER_DETAILS: Record<number, OrderDetail> = {
     id: 5002,
     user_id: 101,
     status: "delivered",
-    total_amount: 215.0,
+    total_amount: 449.0,
     shipping_address: "12 Jalan Ampang, 50450 Kuala Lumpur, Malaysia",
     created_at: "2026-11-28T14:15:00Z",
     updated_at: "2026-12-01T11:20:00Z",
     items: [
-      { product_id: 14, product_name: "Mechanical Keyboard", unit_price: 215.0, quantity: 1 },
+      { product_id: 41, product_name: "AirBeat Pro ANC Wireless Earbuds", unit_price: 449.0, quantity: 1 },
     ],
     history: [
       {
@@ -115,12 +115,12 @@ const MOCK_ORDER_DETAILS: Record<number, OrderDetail> = {
     id: 5003,
     user_id: 101,
     status: "pending",
-    total_amount: 76.0,
+    total_amount: 86.0,
     shipping_address: "12 Jalan Ampang, 50450 Kuala Lumpur, Malaysia",
     created_at: "2026-12-13T03:10:00Z",
     updated_at: "2026-12-13T03:10:00Z",
     items: [
-      { product_id: 19, product_name: "USB-C Hub", unit_price: 68.0, quantity: 1 },
+      { product_id: 53, product_name: "Braided USB-C to USB-C Cable (1m, 60W)", unit_price: 39.0, quantity: 2 },
     ],
     history: [
       {

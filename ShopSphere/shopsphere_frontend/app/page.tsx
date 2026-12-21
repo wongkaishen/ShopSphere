@@ -62,7 +62,7 @@ export default function HomePage() {
         </div>
 
         <h1 className="mt-4 max-w-2xl text-3xl font-bold tracking-tight sm:text-4xl">
-          Everyday essentials for your home and workspace.
+          The latest phones, wearables, and accessories in one place.
         </h1>
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[var(--foreground)]/75 sm:text-base">
           Browse curated products, preview member tier and voucher discounts in
