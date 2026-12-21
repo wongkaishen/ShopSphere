@@ -80,7 +80,9 @@ def test_cart_checkout_and_cancel(client: TestClient, admin_headers: dict,
     assert r.status_code == 201, r.text
     order = r.json()
     assert order["status"] == "pending"
-    assert order["total_amount"] == 20
+    assert order["subtotal"] == 20
+    assert order["shipping_fee"] == 8  # BR5: flat fee below RM 150
+    assert order["total_amount"] == 28
     assert order["items"][0]["quantity"] == 2
 
     assert client.get(f"{API}/products/{pid}").json()["stock"] == 1
@@ -113,9 +115,20 @@ def test_orders_are_private(client: TestClient, admin_headers: dict, user_header
     assert client.get(f"{API}/orders/{order['id']}", headers=other_headers).status_code == 404
     assert client.get(f"{API}/orders/{order['id']}", headers=admin_headers).status_code == 200
 
+    # BR7: status only moves forward one step, so an unpaid order can't be shipped
+    r = client.patch(f"{API}/orders/{order['id']}/status", json={"status": "shipped"},
+                     headers=admin_headers)
+    assert r.status_code == 400
+
+    r = client.post(f"{API}/orders/{order['id']}/pay",
+                    json={"method": "fpx", "details": {"bank": "Test Bank"}}, headers=user_headers)
+    assert r.status_code == 200, r.text
+    assert r.json()["status"] == "paid"
     r = client.patch(f"{API}/orders/{order['id']}/status", json={"status": "shipped"},
                      headers=admin_headers)
     assert r.json()["status"] == "shipped"
+
+    # BR8: a shipped order can't be cancelled
     r = client.post(f"{API}/orders/{order['id']}/cancel", headers=user_headers)
     assert r.status_code == 400
 
