@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from sqlmodel import Session, col, select
 
 from app.api.deps import CurrentUser, SessionDep
@@ -11,6 +11,8 @@ from app.models import (
     Product,
     User,
 )
+
+from app.patterns.discount import PriceBreakdown, PricingContext, PricingEngine
 
 router = APIRouter(prefix="/cart", tags=["cart"])
 
@@ -56,6 +58,15 @@ def _check_stock(product: Product, quantity: int) -> None:
 def read_cart(session: SessionDep, current_user: CurrentUser):
     return _build_cart(session, current_user)
 
+@router.get("/pricing", response_model=PriceBreakdown)
+def read_cart_pricing(
+    session: SessionDep, current_user: CurrentUser, voucher_code: str | None = Query(default=None)
+):
+    """Price preview (Strategy pattern): member discount + voucher + shipping."""
+    cart = _build_cart(session, current_user)
+    return PricingEngine().calculate(
+        PricingContext(cart.total_amount, current_user.member_tier, voucher_code)
+    )
 
 @router.post("/items", response_model=CartPublic)
 def add_to_cart(session: SessionDep, current_user: CurrentUser, item_in: CartItemAdd):
